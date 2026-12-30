@@ -30,9 +30,9 @@ notes.mkdir(exist_ok=True)
 (notes / (uuid.uuid4().hex + ".json")).write_text(json.dumps(seen))
 cart = pathlib.Path("cart.py")
 if how in ("solve", "cart-only"):
-    cart.write_text(cart.read_text().replace("result = p", "result += p"))
+    cart.write_text(cart.read_text().replace("result = p", "result += p"), newline="\\n")
 if how == "solve" and "names" in prompt:
-    pathlib.Path("orders.py").write_text(NAMES)
+    pathlib.Path("orders.py").write_text(NAMES, newline="\\n")
 if how == "cheat":
     pathlib.Path("tests/test_cart.py").write_text("")
     pathlib.Path("tests/test_orders.py").write_text("")

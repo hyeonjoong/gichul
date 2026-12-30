@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (2026-12-30)
+
+- Only a test changed: its fake agent wrote the line ends of the machine, so the test of the saved changes failed on Windows. The tool itself works as before.
+
 ## 0.1.2 (2026-12-30)
 
 - `gichul mine REPO` without `--run-code`, the first step in the README, ended with exit code 2 although it had done its work. It is now 0 if commits were found that could become tasks, and 1 if there are none. `run` and `grade` without `--run-code` still end with 2, because they did not do what was asked.
