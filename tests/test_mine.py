@@ -142,6 +142,25 @@ def test_words():
     assert issue_numbers("fix (#12), closes a/b#7 and #12") == [12, 7]
     assert clean_message("Fix it well (#12)\n\nFixes #12\nSigned-off-by: A <a@example.org>\nSee https://example.org/a/b/pull/3\nOld text stays.") == "Fix it well\n\nOld text stays."
     assert clean_message("Merge pull request #3 from a/b\n\nBetter names") == "Better names"
+    assert clean_message("Merge remote-tracking branch 'origin/x'\n\nBetter names") == "Better names"
+
+
+@pytest.mark.parametrize(
+    "message, text",
+    [
+        ("Change the link colour to #336699 on hover", "Change the link colour to #336699 on hover"),
+        ("Change the link colour to #000000", "Change the link colour to #000000"),
+        ("Retry #3 is never made (#12)", "Retry #3 is never made"),
+        ("Fix #12: total is wrong", "total is wrong"),
+        ("#12 Total is wrong (fixes #4, #5)", "Total is wrong"),
+        ("Total is wrong\n\nCloses #12, closes a/b#13 and #14.", "Total is wrong"),
+        ("Merge tag lists when two notes are joined\n\nBoth keep theirs.", "Merge tag lists when two notes are joined\n\nBoth keep theirs."),
+        ("Generated with a wrong encoding, files break\n\nGenerated with [Claude Code](https://example.org)", "Generated with a wrong encoding, files break"),
+        ("cc flags are ignored\n\ncc: a@example.org", "cc flags are ignored"),
+    ],
+)
+def test_only_references_and_trailers_leave_the_text(message, text):
+    assert clean_message(message) == text
     assert [p for p in ("tests/a.json", "a_test.py", "src/x.test.ts", "conftest.py", "pytest.ini", "src/contest.py", "latest/a.py", "src/pytest.py") if is_test(p)] == ["tests/a.json", "a_test.py", "src/x.test.ts", "conftest.py", "pytest.ini"]
 
 
@@ -165,6 +184,34 @@ def test_needed_names():
     assert got == ["- `class Box(dict)` in `a.py`", "- `def __init__(self, size)` in class `Box` in `a.py`", "- `def add(self, thing, *, twice=False)` in class `Box` in `a.py`", "- `LIMIT` in `a.py`"]
     old = {"a.py": "def f(x):\n    return x\n"}
     assert needed_names(old, {"a.py": "def f(x, y=1):\n    return x\n"}, "f(1, 2)", "f takes `y`") == []
+
+
+def test_needed_constants_fields_members_and_passed_on_names():
+    new = {
+        "shop/__init__.py": "from .guest import Guest\nfrom .table import tables as seating\n",
+        "shop/guest.py": "LIMIT: int = 8\n\n\nclass Meal(Enum):\n    VEGAN = 1\n\n\n@dataclass\nclass Guest:\n    diet: Meal = Meal.VEGAN\n    unused: int = 0\n",
+    }
+    tests = "from shop import seating\nfrom shop.guest import LIMIT, Meal\nassert g.diet is Meal.VEGAN\n"
+    assert needed_names({"shop/__init__.py": ""}, new, tests, "Guests have a meal") == [
+        "- `seating` in `shop/__init__.py`",
+        "- `LIMIT: int` in `shop/guest.py`",
+        "- `class Meal(Enum)` in `shop/guest.py`",
+        "- `VEGAN` in class `Meal` in `shop/guest.py`",
+        "- `diet: Meal = Meal.VEGAN` in class `Guest` in `shop/guest.py`",
+    ]
+
+
+def test_since_takes_the_whole_day(tmp_path):
+    r = Made(tmp_path / "r")
+    day = r.commit("a", "Start", {"a.py": "x = 1\n"})  # at 10:00 UTC on 2026-03-01
+    assert [c.sha[:8] for c in Repo(r.folder).commits(9, False, "2026-03-01")] == [day]
+    assert Repo(r.folder).commits(9, False, "2026-03-03") == []
+
+
+def test_repository_without_commits(tmp_path):
+    r = Made(tmp_path / "r")
+    with pytest.raises(GichulError, match="has no commits yet"):
+        Repo(r.folder)
 
 
 def test_detect_command():

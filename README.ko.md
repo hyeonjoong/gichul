@@ -18,18 +18,18 @@ pip install git+https://github.com/hyeonjoong/gichul
 gichul mine 저장소경로
 ```
 
-문제를 만들고, 돌리고, 채점할 때는 저장소의 옛 코드와 테스트가 내 컴퓨터에서 내 권한으로 실행됩니다. 믿을 수 있는 코드라면 `--run-code`를 붙입니다. pytest와 프로젝트의 패키지가 설치된 파이썬이 필요하며, 다른 파이썬은 `--python`으로 지정합니다.
+문제를 만들고, 돌리고, 채점할 때는 저장소의 옛 코드와 테스트가 내 컴퓨터에서 내 권한으로 실행됩니다. 믿을 수 있는 코드라면 `--run-code`를 붙입니다. pytest와 프로젝트의 패키지가 설치된 파이썬이 필요하며, 다른 파이썬은 `--python`으로 지정합니다. `run`과 `grade`는 저장소의 `.venv`를 스스로 찾지 못하므로, 활성화하지 않았다면 `--python 저장소경로/.venv/bin/python`을 붙입니다.
 
 ```bash
 gichul mine 저장소경로 --run-code
 ```
 
 ```bash
-gichul list 저장소이름-exam
+gichul list 저장소경로-exam
 ```
 
 ```bash
-gichul run 저장소이름-exam --runs 2 --max-cost 2 --run-code
+gichul run 저장소경로-exam --runs 2 --max-cost 2 --run-code
 ```
 
 결과는 `gichul report`로 다시 봅니다. 중간에 멈췄으면 같은 명령을 다시 실행하면 이어집니다. `gichul export`는 두 설정을 비교하는 도구 [gyeonjugi](https://github.com/hyeonjoong/gyeonjugi)의 과제로 내보냅니다.
@@ -37,7 +37,7 @@ gichul run 저장소이름-exam --runs 2 --max-cost 2 --run-code
 ## 문제를 만드는 방법
 
 1. 숨긴 테스트를 수정 전과 수정 후 상태에서 세 번씩, 매번 새 사본에서 돌립니다. 수정 전에는 늘 실패하고 수정 후에는 늘 통과해야 합니다.
-2. 문제 글은 커밋 메시지입니다. 이슈 글은 `--issues` 파일로 더합니다. 테스트가 쓰는 새 이름이 메시지에 없으면 선언부를 알려 줍니다(파이썬만).
+2. 문제 글은 커밋 메시지에서 서명 줄, 이슈 참조, 변경 링크를 뺀 것입니다. 이슈 글은 `--issues` 파일로 더합니다. 테스트가 쓰는 새 함수, 클래스, 매개변수, 필드, 상수의 이름이 메시지에 없으면 선언부를 알려 줍니다(파이썬만).
 3. 정답 코드가 들어 있는 글과 세 단어가 안 되는 글은 보류합니다. `tasks/ID/prompt.md`를 고치면 쓰입니다.
 4. 에이전트가 받는 폴더에는 이후 이력이 없습니다. 에이전트가 고친 테스트는 채점할 때 진짜 테스트로 바꿉니다. pytest와 unittest는 통과한 테스트 수가 실제 수정본보다 적으면 불합격입니다.
 5. 구간은 실행 횟수가 아니라 문제 수로 계산합니다. 문제가 적으면 넓습니다.

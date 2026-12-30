@@ -38,6 +38,10 @@ class Repo:
             raise GichulError(f"There is no folder {path}.")
         self.top = Path(self.git("rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve()
         self.path = self.top  # paths below are counted from the top folder
+        try:
+            self.git("rev-parse", "--verify", "-q", "HEAD")
+        except GichulError:
+            raise GichulError(f"{self.top} has no commits yet.") from None
 
     def git(self, *args: str, given: bytes | None = None) -> bytes:
         env = without_git(os.environ)
@@ -56,6 +60,8 @@ class Repo:
         """Newest first. Merges are included, so that the caller can say why they were passed over."""
         args = ["log", "--no-show-signature", f"--max-count={limit}", "-z", "--encoding=UTF-8", "--format=%H%n%P%n%cs%n%B"]
         args += ["--first-parent"] if first_parent else []
+        if since and re.fullmatch(r"\d{4}-\d\d-\d\d", since):
+            since += " 00:00:00"  # git would take the time of day from the clock
         args += [f"--since={since}"] if since else []
         out = []
         for text in self.git(*args, "HEAD", "--").decode("utf-8", "replace").split("\0"):

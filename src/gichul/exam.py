@@ -26,8 +26,12 @@ CODE = set(
 )
 DESCRIPTION, NAMES = "## Description", "## Names that must exist"
 VAGUE_WORDS = 3
-TRAILER = re.compile(r"(signed-off-by|co-authored-by|reviewed-by|tested-by|acked-by|reported-by|change-id|cc|git-svn-id|generated with|claude-session):?\s.*", re.I)
-REFERENCE = re.compile(r"(?:\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|see):?[ ]{1,3})?(?:\b[\w.-]{1,60}/[\w.-]{1,60})?#(\d{1,9})\b", re.I)
+TRAILER = re.compile(r"(?:signed-off-by|co-authored-by|reviewed-by|tested-by|acked-by|reported-by|change-id|cc|git-svn-id|claude-session):\s.*|\W{0,9}generated with:?\s.*(?:claude|https?://).*", re.I)
+MERGE = re.compile(r"Merge (?:pull request #\d|(?:remote-tracking )?(?:branch|branches|tag) ['\"])")
+REFERENCE = re.compile(r"#([1-9]\d{0,8})\b")
+KEYWORD = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|see):?[ ]{1,3}"
+ONE = rf"(?:{KEYWORD})?(?:\b[\w.-]{{1,60}}/[\w.-]{{1,60}})?#[1-9]\d{{0,8}}\b"
+REFERENCES = re.compile(rf"{ONE}(?:(?:,|,?[ ]and)?[ ]{{1,3}}{ONE}){{0,50}}", re.I)
 LINK = re.compile(r"https?://\S{1,200}/(?:pull|pulls|commit|commits|merge_requests|compare)/\S{1,200}", re.I)
 HOW = re.compile(r"\binstead of\b|\breplac(?:e|es|ed|ing)\b.{1,80}\b(?:with|by)\b|\bchang(?:e|es|ed|ing)\b.{1,80}\bto\b|\bby (?:adding|using|calling|replacing|changing|removing|checking)\b|\b(?:off by one|off-by-one)\b", re.I)
 
@@ -43,23 +47,31 @@ def issue_numbers(message: str) -> list[int]:
     return list(dict.fromkeys(int(m[1]) for m in REFERENCE.finditer(message)))
 
 
+def _without(m: re.Match) -> str:
+    """Drop a reference to an issue. A bare number within a sentence stays: it may be a colour, or "retry #3"."""
+    before, after = m.string[: m.start()], m.string[m.end() :]
+    refers = re.match(KEYWORD, m[0], re.I) or not re.search(r"\w", before) or (before.endswith("(") and after.startswith(")"))
+    return "" if refers else m[0]
+
+
 def clean_message(message: str) -> str:
-    """The commit message without trailers, issue numbers and links to the change itself."""
+    """The commit message without trailers, references to issues and links to the change itself."""
     lines = []
     for line in message.splitlines():
-        if re.match(r"Merge (pull request|branch|remote-tracking|tag)\b", line) or TRAILER.fullmatch(line.strip()) or line.startswith("(cherry picked from"):
+        if MERGE.match(line) or TRAILER.fullmatch(line.strip()) or line.startswith("(cherry picked from"):
             continue
-        new = LINK.sub("", REFERENCE.sub("", line))
+        new = LINK.sub("", REFERENCES.sub(_without, line))
         if new != line:
             new = re.sub(r"\([ ]{0,9}\)|[ ]{1,9}(?=[.,;:]?$)", "", new).rstrip()
+            new = re.sub(r"^[ ]{0,9}[:,;][ ]{0,9}", "", new)
             if not re.search(r"\w", new) or new.strip(" .:").lower() in ("see", "see also", "refs", "from", "via"):
                 continue
         lines.append(new)
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-def _signatures(text: str) -> dict[str, tuple[str, set[str]]]:
-    """Name to (declaration, parameter names) for functions, classes, methods and top level constants of a Python file."""
+def _signatures(text: str, passes_on: bool = False) -> dict[str, tuple[str, set[str]]]:
+    """Name to (declaration, parameter names) for functions, classes, methods, constants and fields of a Python file, and for what an __init__.py passes on."""
     try:
         body = ast.parse(text).body
     except (SyntaxError, ValueError):
@@ -77,10 +89,17 @@ def _signatures(text: str) -> dict[str, tuple[str, set[str]]]:
                 bases = ", ".join(ast.unparse(b) for b in n.bases)
                 out[owner + n.name] = (f"class {n.name}" + (f"({bases})" if bases else ""), set())
                 visit(n.body, f"{owner}{n.name}.")
-            elif isinstance(n, ast.Assign) and not owner:
+            elif isinstance(n, ast.Assign):
                 for t in n.targets:
                     if isinstance(t, ast.Name):
-                        out[t.id] = (t.id, set())
+                        out[owner + t.id] = (t.id, set())
+            elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+                # A default in a class is part of how the class is called, as in a function. The value of a constant could be the answer.
+                default = f" = {ast.unparse(n.value)}" if owner and n.value else ""
+                out[owner + n.target.id] = (f"{n.target.id}: {ast.unparse(n.annotation)}{default}", set())
+            elif isinstance(n, ast.ImportFrom) and passes_on and not owner:
+                for x in n.names:
+                    out[x.asname or x.name] = (x.asname or x.name, set())
 
     visit(body, "")
     return out
@@ -104,8 +123,9 @@ def needed_names(old: dict[str, str], new: dict[str, str], tests: str, message: 
     for path, text in new.items():
         if not path.endswith(".py"):
             continue
-        before = _signatures(old.get(path, ""))
-        for name, (line, params) in _signatures(text).items():
+        passes_on = path.rpartition("/")[2] == "__init__.py"
+        before = _signatures(old.get(path, ""), passes_on)
+        for name, (line, params) in _signatures(text, passes_on).items():
             word = name.rpartition(".")[2]
             seen = name.split(".")[-2] if word == "__init__" else word
             if not _has(seen, tests) or word.startswith("_") and word != "__init__" and not _has(word, tests):

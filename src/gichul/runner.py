@@ -134,8 +134,12 @@ def run_once(exam: Exam, task: Task, agent: list[str], python: str, timeout: flo
                 r["status"] = "pass" if ok else "fail"
             except (OSError, shutil.Error) as e:
                 r.update(status="error", reason=f"grading could not be done: {e}")
+        try:
+            changes = difference(task.folder / "start", folder)
+        except OSError as e:  # a file the agent made unreadable must not cost the result of a paid run
+            changes = f"could not be shown: {e}"
         log.parent.mkdir(parents=True, exist_ok=True)
-        parts = [f"{r['status']} {r['reason']}", "--- changes", difference(task.folder / "start", folder), "--- tests", tested[-8000:], "--- agent output", out[-20000:], "--- agent errors", err[-5000:]]
+        parts = [f"{r['status']} {r['reason']}", "--- changes", changes, "--- tests", tested[-8000:], "--- agent output", out[-20000:], "--- agent errors", err[-5000:]]
         log.write_text("\n".join(parts) + "\n", encoding="utf-8", errors="replace")
         return r
 

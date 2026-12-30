@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
+import shutil
 import sys
 from pathlib import Path
 
@@ -195,6 +197,8 @@ def do_run(a) -> int:
         print(f"{len(tasks)} tasks with {a.runs} runs each. Nothing was run. {WARNING}")
         return 2
     agent = words(a.agent, "--agent") if a.agent else AGENT
+    if os.path.dirname(agent[0]) and (found := shutil.which(agent[0])):
+        agent = [os.path.abspath(found), *agent[1:]]  # the agent starts in another folder, where ./agent would not be found
     why = run_all(e, tasks, agent, python_for(None, a.python), name=a.name, runs=a.runs, jobs=a.jobs, timeout=a.timeout, max_time=a.max_time, max_cost=a.max_cost)
     print("\n" + as_text(summarize(e, a.name)))
     if why:

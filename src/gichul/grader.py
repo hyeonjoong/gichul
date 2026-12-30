@@ -24,7 +24,8 @@ TOP_NAMES = {"pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pytest
 SKIP = {".git", ".gichul", "node_modules", ".venv", "venv"}
 CACHES = {"__pycache__", ".pytest_cache"}
 # What the test tools print when tests really ran. An exit code of 0 alone can also come from code that ends the process early.
-PROOF = {"pytest": r"\b(\d{1,9}) passed\b", "unittest": r"\bRan (\d{1,9}) tests? in\b"}
+# cargo writes "3 passed;" for each program, the last being the examples in the documentation, which are no hidden tests.
+PROOF = {"pytest": r"\b(\d{1,9}) passed\b(?!;)", "unittest": r"\bRan (\d{1,9}) tests? in\b"}
 COLOUR = re.compile(r"\x1b\[[0-9;]{0,20}m")
 
 # Variables that point git at a repository, or tell a program where it was started from.

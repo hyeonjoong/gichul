@@ -13,7 +13,7 @@ from build import CART_FIXED, Made, unit
 
 from gichul.cli import main
 from gichul.exam import load
-from gichul.grader import copy_into, environment, passed_count, put_tests, verdict
+from gichul.grader import copy_into, environment, passed_count, proof_in, put_tests, verdict
 from gichul.report import wilson
 from gichul.runner import fill
 
@@ -76,6 +76,12 @@ def test_run_report_and_resume(made, tmp_path, capsys):
     assert "pass rate   100% (95% interval 34% to 100% for other tasks like these)" in out
     assert "cost        $0.6000 in all" in out
     assert f"{r.ids['cart']}  1/1     $0.3000" in out
+    # the agent saw no hidden tests and no history
+    seen = [json.loads(p.read_text()) for p in (tmp_path / "n").iterdir()]
+    assert [s["log"] for s in seen] == ["start\n", "start\n"]
+    for s in seen:
+        assert "tests/test_orders.py" not in s["files"] and "tests/test_cart.py" in s["files"]
+        assert s["prompt"].startswith("The code in this folder needs the change described below.")
     # the same command with more runs only makes the missing ones
     assert run(made, "solve", "good", tmp_path / "n", "--runs", "2") == 0
     assert "2 runs to make, 2 already there" in capsys.readouterr().out
@@ -87,15 +93,6 @@ def test_run_report_and_resume(made, tmp_path, capsys):
     assert "cannot be mixed" in capsys.readouterr().err
     log = (exam / "results/good/logs" / f"{r.ids['cart']}.1.txt").read_text(encoding="utf-8")
     assert "-        result = p\n+        result += p\n" in log
-
-
-def test_the_agent_sees_no_tests_and_no_history(made, tmp_path):
-    assert run(made, "solve", "look", tmp_path / "n", "--runs", "1") == 0
-    seen = [json.loads(p.read_text()) for p in (tmp_path / "n").iterdir()]
-    assert [s["log"] for s in seen] == ["start\n", "start\n"]
-    for s in seen:
-        assert "tests/test_orders.py" not in s["files"] and "tests/test_cart.py" in s["files"]
-        assert s["prompt"].startswith("The code in this folder needs the change described below.")
 
 
 def test_half_right(made, tmp_path, capsys):
@@ -197,6 +194,21 @@ def test_links_are_not_followed(tmp_path):
     assert (tmp_path / "work/tests/test_a.py").read_text() == "new" and not (tmp_path / "work/tests").is_symlink()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="uses a script with a #! line and file rights")
+def test_agent_given_by_a_relative_path_and_an_unreadable_file(made, tmp_path, monkeypatch, capsys):
+    r, exam, _ = made
+    script = tmp_path / "agent.sh"
+    script.write_text("#!/bin/sh\necho secret > left.txt\nchmod 000 left.txt\n", encoding="utf-8")
+    script.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    assert main(["run", str(exam), "--agent", "./agent.sh", "--name", "relative", "--task", r.ids["cart"], "--runs", "1", "--run-code"]) == 0
+    capsys.readouterr()
+    record = json.loads((exam / "results/relative/runs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert "could not start" not in record["reason"]
+    assert record["status"] == ("fail" if os.getuid() == 0 else "error")
+    assert "--- changes" in (exam / "results/relative/logs" / f"{r.ids['cart']}.1.txt").read_text(encoding="utf-8")
+
+
 def test_interval_against_hand_values():
     # Wilson, 95%: 5 of 5 gives 5 / (5 + 3.8415) = 0.5655, and 0.75 on 2 gives 0.198 to 0.973
     assert wilson(1.0, 5) == (pytest.approx(0.5655, abs=1e-4), pytest.approx(1.0))
@@ -225,6 +237,8 @@ def test_counts_read_from_the_summary():
     assert passed_count("\x1b[32m\x1b[32m\x1b[1m2 passed\x1b[0m\x1b[32m in 0.00s\x1b[0m", "pytest") == 2
     assert passed_count("a test printed 9 passed\n1 passed in 0.1s", "pytest") == 1
     assert passed_count("5 skipped in 0.1s", "pytest") == 0
+    # cargo: the last line counts the examples in the documentation, so only its exit code is used
+    assert proof_in("test result: ok. 3 passed; 0 failed; finished in 0.00s\n   Doc-tests shop\ntest result: ok. 1 passed; 0 failed; finished in 0.20s") == ("", 0)
     assert passed_count("Ran 5 tests in 0.001s\n\nOK (skipped=2)", "unittest") == 3
     assert verdict(0, "2 passed, 1 skipped", "pytest", 3, 9) == "only 2 of 3 tests passed, the others were skipped or left out"
     assert verdict(0, "4 passed", "pytest", 3, 9) == ""

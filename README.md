@@ -43,14 +43,14 @@ gichul mine path/to/repo --run-code
 ```
 
 ```bash
-gichul list repo-exam
+gichul list path/to/repo-exam
 ```
 
 ```bash
-gichul run repo-exam --runs 2 --max-cost 2 --run-code
+gichul run path/to/repo-exam --runs 2 --max-cost 2 --run-code
 ```
 
-The exam is written next to the repository as `repo-exam`. The tests need a Python that has pytest and the packages of the project: gichul takes the active environment, or the `.venv` of the repository when mining, or the Python it runs in. Name another with `--python`. To try it without a repository of your own, `python examples/make_repo.py calendar-demo` in a copy of this repository writes a small one.
+The exam is written next to the repository as `repo-exam`. The tests need a Python that has pytest and the packages of the project: gichul takes the active environment, or the `.venv` of the repository when mining, or the Python it runs in. `run` and `grade` do not know the repository: if its `.venv` is not active, name it with `--python path/to/repo/.venv/bin/python`. To try it without a repository of your own, `python examples/make_repo.py calendar-demo` in a copy of this repository writes a small one.
 
 ## Commands
 
@@ -77,14 +77,14 @@ The default agent is `claude -p` with your personal settings left out and file e
 gichul run repo-exam --name mine --agent "my-agent --quiet {prompt}" --run-code
 ```
 
-The prompt is passed as one argument, or on standard input if there is no `{prompt}`. No shell is involved. Cost is read from the JSON that `claude -p` prints. Other agents get pass rate and time only.
+The prompt is passed as one argument, or on standard input if there is no `{prompt}`. No shell is involved. The agent starts in the folder of the task, so give files among its arguments with their full path. Cost is read from the JSON that `claude -p` prints. Other agents get pass rate and time only.
 
 ## How a task is made
 
 1. The commit must change source code and at least one test. Merges are passed over, since their commits are looked at one by one.
 2. The hidden tests are run without the change and with it, three times each, every time in a fresh copy. They must fail each time without it and pass each time with it. This drops tests that already pass, flaky tests, and tests that need something this machine does not have.
-3. The task text is the commit message without trailers, issue numbers and links to the change. Issue texts are added from a file: `gh issue list --state all --limit 1000 --json number,title,body > issues.json`, then `--issues issues.json`.
-4. If the tests use new functions, classes or parameters that the message does not spell out, their declarations are added. Otherwise a correct solution with another name would fail. This works for Python.
+3. The task text is the commit message without trailers, references to issues and links to the change. A bare number within a sentence, such as "retry #3", stays. Issue texts are added from a file: `gh issue list --state all --limit 1000 --json number,title,body > issues.json`, then `--issues issues.json`.
+4. If the tests use new functions, classes, parameters, fields or constants that the message does not spell out, their declarations are added. So are names that a changed `__init__.py` passes on. Otherwise a correct solution with another name would fail. This works for Python.
 5. A text that contains a line of the solution is held back, and so is one of fewer than three words. Edit `tasks/ID/prompt.md` and the task is used. Texts that seem to tell how to do it are only marked.
 6. The agent's folder holds the files as they were, with one new commit called "start". There is no other history. New tests, test data and data files named in the tests are kept elsewhere.
 
