@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-30)
+
+- `gichul mine REPO` without `--run-code`, the first step in the README, ended with exit code 2 although it had done its work. It is now 0 if commits were found that could become tasks, and 1 if there are none. `run` and `grade` without `--run-code` still end with 2, because they did not do what was asked.
+- The message for an unknown command said "argument do". It now says "argument command".
+
 ## 0.1.1 (2026-12-30)
 
 Exams made with 0.1.0 keep their old task texts. Make them again to get the corrections to the text. Exams that use cargo must be made again.

@@ -56,7 +56,7 @@ def words(text: str, what: str) -> list[str]:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gichul", description="Turn the history of your own repository into an exam for coding agents.")
     p.add_argument("--version", action="version", version=f"gichul {__version__}")
-    sub = p.add_subparsers(dest="do", required=True)
+    sub = p.add_subparsers(dest="command", required=True)
 
     def running(q) -> None:
         q.add_argument("--run-code", action="store_true", help="confirm that code from the repository may run on this machine")
@@ -144,7 +144,7 @@ def do_mine(a) -> int:
         for c in good[: a.want]:
             print(f"  {c.sha[:8]} {c.date} {c.subject[:80]}")
         print(f"\nNothing was run and nothing was written. {WARNING}")
-        return 2
+        return 0 if good else 1
     python = python_for(repo.top, a.python)
     print(f"Test command: {' '.join(command)}\nPython: {python}")
     got = mine(repo, out, command, python, want=a.want, limit=a.commits, first_parent=a.first_parent, since=a.since, extra=a.tests, issues=issues, timeout=a.test_timeout, repeats=a.repeats)
@@ -262,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     a = parser().parse_args(argv)
     try:
-        return {"mine": do_mine, "list": do_list, "run": do_run, "grade": do_grade, "report": do_report, "export": do_export}[a.do](a)
+        return {"mine": do_mine, "list": do_list, "run": do_run, "grade": do_grade, "report": do_report, "export": do_export}[a.command](a)
     except GichulError as e:
         print(f"gichul: {e}", file=sys.stderr)
         return 2

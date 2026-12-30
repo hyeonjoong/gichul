@@ -36,6 +36,8 @@ See which commits could become tasks. This runs nothing and writes nothing:
 gichul mine path/to/repo
 ```
 
+The exit code is 0 if it found commits that could become tasks, 1 if it found none, and 2 for an error.
+
 Mining, running and grading execute the tests of the repository, old versions included, on your machine and with your rights. If you trust that code, say so with `--run-code`:
 
 ```bash

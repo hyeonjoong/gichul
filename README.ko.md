@@ -18,6 +18,8 @@ pip install git+https://github.com/hyeonjoong/gichul
 gichul mine 저장소경로
 ```
 
+종료 코드는 문제가 될 만한 커밋이 있으면 0, 없으면 1, 오류가 나면 2입니다.
+
 문제를 만들고, 돌리고, 채점할 때는 저장소의 옛 코드와 테스트가 내 컴퓨터에서 내 권한으로 실행됩니다. 믿을 수 있는 코드라면 `--run-code`를 붙입니다. pytest와 프로젝트의 패키지가 설치된 파이썬이 필요하며, 다른 파이썬은 `--python`으로 지정합니다. `run`과 `grade`는 저장소의 `.venv`를 스스로 찾지 못하므로, 활성화하지 않았다면 `--python 저장소경로/.venv/bin/python`을 붙입니다.
 
 ```bash

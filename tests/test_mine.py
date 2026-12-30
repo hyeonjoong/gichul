@@ -89,7 +89,7 @@ def test_list_and_editing_a_prompt(shop, capsys):
 
 def test_nothing_runs_without_the_flag(shop, tmp_path, capsys):
     r, folder = shop
-    assert main(["mine", str(r.folder), "--out", str(tmp_path / "new")]) == 2
+    assert main(["mine", str(r.folder), "--out", str(tmp_path / "new")]) == 0
     out = capsys.readouterr().out
     assert "10 of 17 commits change source and tests together. The test command is: {python} -m unittest {files}" in out
     assert "Nothing was run and nothing was written." in out
@@ -261,7 +261,7 @@ def test_programs_named_in_the_git_settings_do_not_run_and_nothing_changes(tmp_p
         (tmp_path / "hooks" / hook).chmod(0o755)
     r.git("config", "core.hooksPath", (tmp_path / "hooks").as_posix())
     before = state(r.folder)
-    assert main(["mine", str(r.folder)]) == 2
+    assert main(["mine", str(r.folder)]) == 0
     assert main(["mine", str(r.folder), "--repeats", "1", "--run-code"]) == 0
     assert not list(tmp_path.glob("ran-*"))
     assert state(r.folder) == before
@@ -303,6 +303,20 @@ def test_subject_cannot_steer_the_terminal(tmp_path, capsys):
     r = Made(tmp_path / "r")
     r.commit("a", "Start", {"a.py": "x = 1\n"})
     r.commit("b", "Make x \x1b[31mtwo times bigger", {"a.py": "x = 2\n", "tests/test_a.py": unit("a", "x", x="self.assertEqual(x, 2)")})
-    assert main(["mine", str(r.folder)]) == 2
+    assert main(["mine", str(r.folder)]) == 0
     out = capsys.readouterr().out
     assert "\x1b" not in out and "two times bigger" in out
+
+
+def test_looking_without_the_flag_ends_with_1_when_there_is_nothing(tmp_path, capsys):
+    r = Made(tmp_path / "r")
+    r.commit("a", "Start", {"a.py": "x = 1\n", "tests/test_a.py": unit("a", "x", x="self.assertEqual(x, 1)")})
+    r.commit("b", "Describe x", {"README.md": "x is one\n"})
+    assert main(["mine", str(r.folder)]) == 1
+    assert "0 of 2 commits change source and tests together." in capsys.readouterr().out
+
+
+def test_an_unknown_command_is_called_a_command(capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["mien"])
+    assert e.value.code == 2 and "argument command: invalid choice: 'mien'" in capsys.readouterr().err
